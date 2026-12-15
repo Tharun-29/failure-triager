@@ -1,0 +1,50 @@
+{
+  "name": "failure-triager",
+  "version": "0.1.0",
+  "description": "Triage failed test output (Playwright errors, stack traces, trace excerpts) with the Claude API: root-cause category, explanation, and a bug-report draft.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "failure-triage": "dist/cli.js"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./reporter": "./dist/reporter.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "triage": "tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "sample:install": "playwright install chromium",
+    "sample:test": "playwright test -c sample/playwright.config.ts"
+  },
+  "keywords": [
+    "playwright",
+    "testing",
+    "triage",
+    "claude",
+    "anthropic",
+    "flaky",
+    "ci",
+    "bug-report"
+  ],
+  "engines": {
+    "node": ">=18.18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0"
+  }
+}
