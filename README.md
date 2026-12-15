@@ -1,5 +1,8 @@
 # failure-triager
 
+[![CI](https://github.com/Tharun-29/failure-triager/actions/workflows/ci.yml/badge.svg)](https://github.com/Tharun-29/failure-triager/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 Triage a failed test's output with the Claude API. Feed it a Playwright error,
 a stack trace, or a trace excerpt and it returns:
 
@@ -14,10 +17,31 @@ triages failures automatically after a run.
 
 ## Demo
 
-![failure-triager demo](docs/demo.gif)
+Running the bundled failing suite (`npm run sample:test`) triages each failure.
+For the sample "add to cart" test — a button wired to no handler — the output is:
 
-> _Placeholder — record a GIF of `npm run sample:test` producing a triage report
-> and drop it at `docs/demo.gif`._
+```text
+### checkout demo › adds an item to the cart
+sample/tests/demo.spec.ts
+
+Category: Product bug  (84% confidence)
+
+Why: The "Add to cart" button has no click handler, so the counter never
+updates when the button is clicked. The application, not the test, is wrong.
+
+Bug report draft
+- Title:    Add to cart does not increment the item counter
+- Severity: high
+- Steps:
+    1. Open the checkout page
+    2. Click "Add to cart"
+    3. Observe the cart counter
+- Expected: The counter shows 1
+- Actual:   The counter stays at 0
+```
+
+> _Want an animated version? Record `npm run sample:test` and drop a GIF at
+> `docs/demo.gif`, then reference it here._
 
 ---
 
