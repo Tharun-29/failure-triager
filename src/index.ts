@@ -8,6 +8,16 @@ export {
 } from "./claude.js";
 export type { LlmClient, LlmClientOptions, LlmMessage } from "./claude.js";
 
+export {
+  createGeminiClient,
+  isRetryableGeminiError,
+  GeminiApiError,
+  DEFAULT_GEMINI_MODEL,
+} from "./gemini.js";
+
+export { createClient, resolveProvider } from "./provider.js";
+export type { Provider, CreateClientOptions } from "./provider.js";
+
 export { parseTriageResponse, extractJsonObject, TriageParseError } from "./parse.js";
 export { trimToBudget, estimateTokens } from "./trim.js";
 export { withRetry, withTimeout, TimeoutError } from "./backoff.js";

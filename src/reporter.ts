@@ -5,7 +5,8 @@ import type {
   TestCase,
   TestResult,
 } from "@playwright/test/reporter";
-import { createClaudeClient, LlmClient } from "./claude.js";
+import type { LlmClient } from "./claude.js";
+import { createClient } from "./provider.js";
 import { triage, TriageOutcome } from "./triager.js";
 import { formatTriage } from "./format.js";
 import { TriageResult } from "./schema.js";
@@ -15,6 +16,8 @@ export interface TriageReporterOptions {
   maxFailures?: number;
   /** Token budget per failure. Default: triager default. */
   tokenBudget?: number;
+  /** Provider override ("claude" | "gemini"). Default: env-resolved. */
+  provider?: string;
   /** Model override. */
   model?: string;
   /** Where to write the JSON report. Default: triage-report.json. */
@@ -41,7 +44,7 @@ interface ReportEntry {
 
 /**
  * A Playwright reporter that triages failing tests after a run completes.
- * Degrades gracefully: if ANTHROPIC_API_KEY is missing or a triage call
+ * Degrades gracefully: if the provider API key is missing or a triage call
  * throws, it logs a note and never fails the run itself.
  *
  * Wire it up in playwright.config.ts:
@@ -74,7 +77,9 @@ export default class TriageReporter implements Reporter {
 
     let client: LlmClient;
     try {
-      client = this.options.client ?? createClaudeClient({ model: this.options.model });
+      client =
+        this.options.client ??
+        createClient({ provider: this.options.provider, model: this.options.model });
     } catch (err) {
       process.stdout.write(
         `\n[failure-triager] Skipping triage: ${err instanceof Error ? err.message : String(err)}\n`,

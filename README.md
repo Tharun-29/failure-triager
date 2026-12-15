@@ -3,8 +3,9 @@
 [![CI](https://github.com/Tharun-29/failure-triager/actions/workflows/ci.yml/badge.svg)](https://github.com/Tharun-29/failure-triager/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Triage a failed test's output with the Claude API. Feed it a Playwright error,
-a stack trace, or a trace excerpt and it returns:
+Triage a failed test's output with an LLM — **Claude** or **Gemini** (Gemini has
+a free tier). Feed it a Playwright error, a stack trace, or a trace excerpt and
+it returns:
 
 1. **A root-cause category** — `product_bug` · `test_bug` · `flaky_timing` · `environment` · `test_data`
 2. **A short explanation** of the likely cause
@@ -52,13 +53,20 @@ npm install
 npm run build
 ```
 
-Set your Claude API key (read from the environment — **never hard-coded**):
+Set the API key for whichever provider you want (read from the environment —
+**never hard-coded**):
 
 ```bash
+# Free option — get a key at https://aistudio.google.com/apikey (no billing)
+export GEMINI_API_KEY=...
+
+# Or Claude (pay-as-you-go)
 export ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-See [`.env.example`](.env.example) for optional overrides.
+The provider is auto-selected: **Gemini if `GEMINI_API_KEY` is set, otherwise
+Claude.** Force it with `--provider claude|gemini` or `TRIAGER_PROVIDER`. See
+[`.env.example`](.env.example) for all overrides.
 
 ---
 
@@ -74,8 +82,9 @@ cat error.txt | npx failure-triage -
 # Raw validated JSON (for piping into other tools)
 npx failure-triage error.txt --json
 
-# Override model / token budget
-npx failure-triage error.txt --model claude-haiku-5-5 --budget 4000
+# Pick a provider / model / token budget explicitly
+npx failure-triage error.txt --provider gemini
+npx failure-triage error.txt --provider claude --model claude-haiku-5-5 --budget 4000
 ```
 
 During development you can skip the build and run the TypeScript directly:
@@ -105,7 +114,7 @@ export default defineConfig({
 After a run it triages up to `maxFailures` failing tests, prints each triage,
 and writes `triage-report.json` and `triage-report.md`.
 
-**Graceful degradation:** if `ANTHROPIC_API_KEY` is missing, or an individual
+**Graceful degradation:** if the provider API key is missing, or an individual
 triage call throws, the reporter logs a note and the test run is unaffected —
 triage never turns a green run red or masks a real failure.
 
@@ -115,7 +124,8 @@ Reporter options:
 | ---------------- | ------------------------------- | ----------------------------------- |
 | `maxFailures`    | `FAILURE_TRIAGER_MAX_FAILURES`/5 | cap on failures triaged per run     |
 | `tokenBudget`    | `FAILURE_TRIAGER_TOKEN_BUDGET`/6000 | input trim budget per failure    |
-| `model`          | `FAILURE_TRIAGER_MODEL`/sonnet  | Claude model id                     |
+| `provider`       | env-resolved (gemini/claude)    | `"claude"` or `"gemini"`            |
+| `model`          | provider default                | model id for the chosen provider    |
 | `jsonOutput`     | `triage-report.json`            | JSON report path                    |
 | `markdownOutput` | `triage-report.md`              | Markdown report path                |
 
@@ -130,7 +140,7 @@ ways (a product bug, a flaky timeout, and a stale assertion).
 ```bash
 npm run build
 npm run sample:install   # downloads Chromium (first time only)
-export ANTHROPIC_API_KEY=sk-ant-...
+export GEMINI_API_KEY=...   # free key, or use ANTHROPIC_API_KEY instead
 npm run sample:test
 ```
 
@@ -148,7 +158,7 @@ raw failure text
  trimToBudget ───────────► token-budget guard (head + tail kept, middle dropped)
       │
       ▼
- client.complete ───────► Claude call wrapped in timeout + exponential backoff
+ client.complete ───────► Claude OR Gemini call, wrapped in timeout + backoff
       │
       ▼
  parseTriageResponse ───► extract JSON → JSON.parse → zod schema validation
@@ -178,7 +188,11 @@ raw failure text
   or `}` characters don't break it ([`src/parse.ts`](src/parse.ts)).
 - **Dependency-light, injectable core.** `triage()` takes an `LlmClient`
   interface, so the whole flow is unit-tested with a scripted fake and no
-  network. The API key is read only from `ANTHROPIC_API_KEY`.
+  network. API keys are read only from the environment, never hard-coded.
+- **Pluggable providers.** The same `LlmClient` interface backs both the Claude
+  client ([`src/claude.ts`](src/claude.ts), official SDK) and a dependency-free
+  Gemini client ([`src/gemini.ts`](src/gemini.ts), REST via `fetch`). Everything
+  downstream — trimming, parsing, retries, the reporter — is provider-agnostic.
 - **Reporter never breaks the build.** All triage work in the reporter is
   wrapped so failures degrade to a log line.
 
@@ -199,18 +213,19 @@ npm test
 ## What it delivered
 
 - ✅ Takes failed-test output (Playwright error / stack trace / trace excerpt).
-- ✅ Sends it to the Claude API and returns **(1)** root-cause category,
-  **(2)** a short explanation, **(3)** a bug-report draft with severity guess.
+- ✅ Sends it to an LLM (Claude, or Gemini incl. free tier) and returns
+  **(1)** root-cause category, **(2)** a short explanation, **(3)** a bug-report
+  draft with severity guess.
 - ✅ **Structured JSON output validated against a schema** (zod).
 - ✅ **One retry with the parse error** fed back on bad output.
 - ✅ **Timeout with exponential backoff** for transport errors.
 - ✅ **Input trimmed to a token budget** (head + tail preserved).
-- ✅ **CLI** — `triage <file>` (also stdin, `--json`, `--model`, `--budget`).
+- ✅ **CLI** — `triage <file>` (also stdin, `--json`, `--provider`, `--model`, `--budget`).
 - ✅ **Playwright reporter hook** that triages failures after a run.
 - ✅ **Sample failing Playwright suite** to demo it.
 - ✅ **Unit tests for the guards.**
 - ✅ **README** with demo GIF placeholder, design choices, and this section.
-- ✅ API key read from `ANTHROPIC_API_KEY`; never hard-coded.
+- ✅ API key read from the environment; never hard-coded.
 
 ---
 

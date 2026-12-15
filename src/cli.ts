@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { createClaudeClient } from "./claude.js";
+import { createClient } from "./provider.js";
 import { triage, DEFAULT_TOKEN_BUDGET } from "./triager.js";
 import { formatTriage } from "./format.js";
 
@@ -8,6 +8,7 @@ interface CliArgs {
   file?: string;
   json: boolean;
   model?: string;
+  provider?: string;
   budget: number;
   help: boolean;
 }
@@ -27,6 +28,9 @@ function parseArgs(argv: string[]): CliArgs {
       case "--model":
         args.model = argv[++i];
         break;
+      case "--provider":
+        args.provider = argv[++i];
+        break;
       case "--budget":
         args.budget = Number(argv[++i]);
         break;
@@ -37,20 +41,23 @@ function parseArgs(argv: string[]): CliArgs {
   return args;
 }
 
-const USAGE = `failure-triage — triage a failed test's output with Claude.
+const USAGE = `failure-triage — triage a failed test's output with an LLM.
 
 Usage:
   failure-triage <file> [options]
   failure-triage -            # read failure output from stdin
 
 Options:
-  --json             Print the raw validated JSON instead of a formatted report.
-  --model <id>       Override the Claude model (default: env or claude-sonnet-5-5).
-  --budget <tokens>  Token budget the input is trimmed to (default: ${DEFAULT_TOKEN_BUDGET}).
-  -h, --help         Show this help.
+  --json               Print the raw validated JSON instead of a formatted report.
+  --provider <name>    "claude" or "gemini". Default: gemini if GEMINI_API_KEY is
+                       set, otherwise claude. Can also set TRIAGER_PROVIDER.
+  --model <id>         Override the model (provider-specific default otherwise).
+  --budget <tokens>    Token budget the input is trimmed to (default: ${DEFAULT_TOKEN_BUDGET}).
+  -h, --help           Show this help.
 
-Environment:
-  ANTHROPIC_API_KEY  Required. Your Claude API key (never hard-code it).
+Environment (set the one for your provider; never hard-code it):
+  ANTHROPIC_API_KEY    Claude API key.
+  GEMINI_API_KEY       Gemini API key — free at https://aistudio.google.com/apikey
 `;
 
 function readStdin(): string {
@@ -86,7 +93,7 @@ async function main(): Promise<number> {
 
   let client;
   try {
-    client = createClaudeClient({ model: args.model });
+    client = createClient({ provider: args.provider, model: args.model });
   } catch (err) {
     process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
     return 1;
