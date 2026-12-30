@@ -11,7 +11,7 @@ import type { LlmClient, LlmClientOptions, LlmMessage } from "./claude.js";
  */
 
 export const DEFAULT_GEMINI_MODEL =
-  process.env.GEMINI_MODEL ?? "gemini-2.0-flash";
+  process.env.GEMINI_MODEL ?? "gemini-3.6-flash";
 
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
@@ -58,7 +58,8 @@ export function createGeminiClient(options: LlmClientOptions = {}): LlmClient {
   }
 
   const model = options.model ?? DEFAULT_GEMINI_MODEL;
-  const maxTokens = options.maxTokens ?? 2048;
+  // Thinking tokens count toward this cap, so leave room beyond the JSON itself.
+  const maxTokens = options.maxTokens ?? 8192;
   const timeoutMs = options.timeoutMs ?? 60_000;
   const maxRetries = options.maxRetries ?? 3;
   const baseDelayMs = options.baseDelayMs ?? 500;
@@ -77,7 +78,6 @@ export function createGeminiClient(options: LlmClientOptions = {}): LlmClient {
               })),
               generationConfig: {
                 maxOutputTokens: maxTokens,
-                temperature: 0,
                 responseMimeType: "application/json",
               },
             };

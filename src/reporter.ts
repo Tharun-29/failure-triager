@@ -51,7 +51,8 @@ interface ReportEntry {
  *   reporter: [["list"], ["failure-triager/reporter"]]
  */
 export default class TriageReporter implements Reporter {
-  private readonly failures: Failure[] = [];
+  /** Latest failed attempt per test, so retries do not count as extra failures. */
+  private readonly failedAttempts = new Map<TestCase, Failure>();
   private readonly options: TriageReporterOptions;
 
   constructor(options: TriageReporterOptions = {}) {
@@ -64,12 +65,21 @@ export default class TriageReporter implements Reporter {
 
   onTestEnd(test: TestCase, result: TestResult): void {
     if (result.status === "failed" || result.status === "timedOut") {
-      this.failures.push({ test, result, output: collectOutput(test, result) });
+      this.failedAttempts.set(test, {
+        test,
+        result,
+        output: collectOutput(test, result),
+      });
     }
   }
 
   async onEnd(): Promise<void> {
-    if (this.failures.length === 0) return;
+    // Only settled once all retries are done: drops tests that passed on retry
+    // ("flaky") and test.fail() tests that failed as intended ("expected").
+    const failures = [...this.failedAttempts.values()].filter(
+      ({ test }) => test.outcome() === "unexpected",
+    );
+    if (failures.length === 0) return;
 
     const max =
       this.options.maxFailures ??
@@ -87,9 +97,9 @@ export default class TriageReporter implements Reporter {
       return;
     }
 
-    const toTriage = this.failures.slice(0, max);
+    const toTriage = failures.slice(0, max);
     process.stdout.write(
-      `\n[failure-triager] Triaging ${toTriage.length} of ${this.failures.length} failure(s)...\n`,
+      `\n[failure-triager] Triaging ${toTriage.length} of ${failures.length} failure(s)...\n`,
     );
 
     const entries: ReportEntry[] = [];
