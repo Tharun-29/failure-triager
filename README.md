@@ -114,6 +114,9 @@ export default defineConfig({
 After a run it triages up to `maxFailures` failing tests, prints each triage,
 and writes `triage-report.json` and `triage-report.md`.
 
+Each test is triaged at most once, using its last failed attempt. Tests that pass
+on retry and tests marked `test.fail()` that fail as expected are skipped.
+
 **Graceful degradation:** if the provider API key is missing, or an individual
 triage call throws, the reporter logs a note and the test run is unaffected —
 triage never turns a green run red or masks a real failure.
